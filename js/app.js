@@ -3,12 +3,13 @@
   'use strict';
   const E = window.MG, $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], app = $('#app'), box = $('#stagebox'), glc = $('#gl'), ink = $('#ink'), ig = ink.getContext('2d');
   const CA = '#22e6ff', CB = '#ff5a48', small = matchMedia('(max-width:860px)');
-  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('moveghost.' + k)) || d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('moveghost.' + k, JSON.stringify(v)); } catch (e) { /* private mode: nothing is remembered */ } } };
+  const store = { get(k, d) { try { const v = JSON.parse(localStorage.getItem('moveghost.' + k)); return v && typeof v === 'object' && !Array.isArray(v) ? v : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('moveghost.' + k, JSON.stringify(v)); } catch (e) { /* private mode: nothing is remembered */ } } };
   let stage = null, why = 'This browser has no WebGL 2, which MoveGhost needs to lay the clips over each other. Try a current Chrome, Edge, Firefox or Safari.';
   try { stage = window.MGStage(glc); } catch (e) { why = 'The graphics part could not start: ' + e.message; }
 
   const S = Object.assign({ mode: 'ghost', style: 'body', mix: .5, wipe: 0, back: .42, trail: .6, sens: 50, speed: .5, loopOn: true, sync: 'mark', ink: '#ffffff' }, store.get('settings', {}));
   S.sync = 'mark'; S.wipe = 0; S.mix = .5;
+  { const num = (k, lo, hi, d) => { S[k] = Number.isFinite(S[k]) ? E.clamp(S[k], lo, hi) : d; }, one = (k, l, d) => { if (!l.includes(S[k])) S[k] = d; }; num('speed', .1, 1, .5); num('back', 0, 1, .42); num('trail', 0, 1, .6); num('sens', 1, 100, 50); one('mode', ['side', 'ghost', 'wipe', 'diff'], 'ghost'); one('style', ['body', 'whole', 'true'], 'body'); one('ink', ['#ffffff', '#ffe45c', '#7dff9b', '#c9a2ff'], '#ffffff'); S.loopOn = S.loopOn !== false; }
   const clips = { a: null, b: null };
   let T = 0, playing = false, holding = false, fit = { ...E.FIT0 }, shapes = [], loop = { lo: -1, hi: 1 }, mark = null, tool = 'look', tab = 'fit', sel = -1, view = { z: 1, x: 0, y: 0 }, demoKey = null, dirty = true, uiDirty = true, exporting = null, word = 'the moment', whint = '';
   let base = 0, t0 = 0, token = 0, bins = [], binT = [], binDone = 0, scanAt = 0, lastSteer = 0, needTrail = false;
@@ -51,11 +52,11 @@
   async function run() {
     const me = ++token; holding = true;
     if (isVid()) {
-      const list = [[A(), tA], [B(), tB]].filter(x => x[0]); await Promise.all(list.map(([c, f]) => c.seek(f(T)))); if (me !== token) return; dirty = true;
+      const list = [[A(), tA], [B(), tB]].filter(x => x[0]); await Promise.all(list.map(([c, f]) => c.seek(f(T)))); if (me !== token) return; pose(T); pairT = T; pairAt = performance.now(); dirty = true;
       try { await Promise.all(list.map(([c]) => c.play(S.speed * c.k))); } catch (e) { if (me === token) { stop(); toast('The browser stopped the playback. Press play again.', true); } return; }
       if (me !== token) return;
     }
-    base = T; t0 = performance.now() + (isVid() ? LAT * 1000 : 0); holding = false;
+    base = T; t0 = pairAt = performance.now() + (isVid() ? LAT * 1000 : 0); holding = false;
   }
   function stop(quiet) { if (!playing) return; playing = false; holding = false; token++; for (const c of [A(), B()]) if (c) c.pause(); app.classList.remove('playing'); T = E.toGrid(T, grid()); if (!quiet) { showT(); needTrail = 0; } uiDirty = true; }
   const toggle = () => (playing ? stop() : play());
@@ -100,8 +101,8 @@
     const q = boxes(), pad = clean ? 0 : (small.matches ? 6 : 16) * dpr, top = clean ? 0 : (small.matches ? 40 : 62) * dpr, z = view.z, mk = (x, y, cw, ch, mode) => { const tp = y > 0 ? pad : top, s = Math.min((cw - 2 * pad) / q.asp, ch - pad - tp) * z, oy = y + (tp - pad) / 2; return { x: Math.round(x), y: Math.round(y), w: Math.round(cw), h: Math.round(ch), mode, s, world: [view.x - cw / 2 / s, view.y - (ch / 2 + (oy - y)) / s, 1 / s, 1 / s] }; };
     if (mark) return [mk(0, 0, w, h, mark.which === 'a' ? 3 : 4)];
     if (S.mode === 'side' || !two()) {
-      const across = Math.min((w / 2 - 2 * pad) / q.asp, h - pad - top), down = Math.min((w - 2 * pad) / q.asp, h / 2 - pad - top);
-      if (clean ? q.asp < 1.05 || !clean.stack : across >= down) return [mk(0, 0, w / 2, h, 3), mk(w / 2, 0, w / 2, h, 4)]; return [mk(0, 0, w, h / 2, 3), mk(0, h / 2, w, h / 2, 4)];
+      const across = Math.min((w / 2 - 2 * pad) / q.asp, h - pad - top), down = Math.min((w - 2 * pad) / q.asp, (h - 3 * pad - top) / 2);
+      if (clean ? q.asp < 1.05 || !clean.stack : across >= down) return [mk(0, 0, w / 2, h, 3), mk(w / 2, 0, w / 2, h, 4)]; const cut = Math.round((h + top - pad) / 2); return [mk(0, 0, w, cut, 3), mk(0, cut, w, h - cut, 4)];   // clip A gives room to the name tags: both pictures stay the same size
     }
     return [mk(0, 0, w, h, { ghost: 0, wipe: 1, diff: 2 }[S.mode])];
   }
@@ -111,11 +112,12 @@
   function pose(t) {                                               // both clips at time t; leaves the trail outlines
     if (A()) { if (A().kind === 'demo' || playing) A().show(tA(t)); A().layer.stamp(t, .06, .9); } if (B()) { if (B().kind === 'demo' || playing) B().show(tB(t)); B().layer.stamp(t, .06, .9); }
   }
-  /* playing files: only show pairs in which both pictures are really there; files with an uneven frame rate get more room */
+  /* playing files: only show pairs in which both pictures are really there. A device that cannot keep up shows the last good pair,
+     and when that takes too long both clips stop, go to the same time and start again together: never two pictures that do not belong together */
   let pairT = null, pairAt = 0;
   function posePlaying() {
-    const now = performance.now(), sets = [[A(), tA], [B(), tB]].filter(x => x[0]).map(([c, f]) => ({ ring: c.ring, fps: c.fps, at: f })), fresh = pairT == null || T < pairT - 1e-6, late = fresh ? 0 : now - pairAt; let t = E.pairedTime(sets, T, .1, .25 / grid()); if (t == null && late > 150) t = E.pairedTime(sets.map(s => ({ ...s, fps: s.fps / 2.5 })), T, .1, .25 / grid());
-    if (t != null && (fresh || t >= pairT - 1e-6)) { pairT = t; pairAt = now; pose(t); } else if (fresh || late > 1000) { pairT = T; pairAt = now; pose(T); }
+    const now = performance.now(), sets = [[A(), tA], [B(), tB]].filter(x => x[0]).map(([c, f]) => ({ ring: c.ring, fps: c.fps, at: f })), t = E.pairedTime(sets, T, .35, .25 / grid());
+    if (t != null && (pairT == null || t >= pairT - 1e-6)) { pairT = t; pairAt = now; pose(t); } else if (now - pairAt > 350) { T = Math.max(T, pairT == null ? T : pairT); run(); }
   }
   function rebuildTrail() { if (isVid() || playing || mark || !two()) return; for (const c of [A(), B()]) c.layer.clearTrail(); const n = 12, r = R().both; for (let i = n; i >= 0; i--) { const t = T - i * .06; if (t < r.min) continue; pose(t); } dirty = true; }
   function render() {
@@ -173,7 +175,7 @@
     $('#hub').classList.toggle('hit', !mark && Math.abs(T * f) < .6); paintWheel(); paintCurve();
   }
   function paintCurve() {
-    const cv = $('#curve'), g = cv.getContext('2d'), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h); if (mark || !bins.length) return; const n = bins.length, X = t => (tlX(t) / 100) * w, gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#5f7fc040'); gr.addColorStop(1, '#ffffff'); g.fillStyle = gr; const bw = X(binT[1]) - X(binT[0]); let top = .25; for (const v of bins) if (v > top) top = v;
+    const cv = $('#curve'), g = cv.getContext('2d'), w = cv.width, h = cv.height; g.clearRect(0, 0, w, h); if (!bins.length) { const b = $('#worst'); b.disabled = true; b.textContent = 'Gaps need two clips'; } if (mark || !bins.length) return; const n = bins.length, X = t => (tlX(t) / 100) * w, gr = g.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, '#5f7fc040'); gr.addColorStop(1, '#ffffff'); g.fillStyle = gr; const bw = X(binT[1]) - X(binT[0]); let top = .25; for (const v of bins) if (v > top) top = v;
     for (let i = 0; i < n; i++) if (bins[i] != null) { const v = Math.max(1.5 * dpr, Math.pow(bins[i] / top, 1.7) * (h - 7 * dpr)); g.fillRect(X(binT[i]) - bw / 2, h - v, Math.max(1, bw - (bw > 4 ? 1.5 : 0)), v); }
     const done = binDone / n, k = worst(), b = $('#worst'), here = bins[binOf(T)]; b.disabled = done < .5 || k < 0; b.textContent = !A().layer.plate || !B().layer.plate ? 'No body picked up' : b.disabled ? (isVid() ? 'Play once to find the gaps' : 'Measuring the gaps') : `Biggest gap: ${E.fmtT(binT[k], 2)} s`; b.title = here == null ? '' : `Here the bodies cover ${Math.round((1 - here) * 100)}% of each other`;
     if (!b.disabled) { const x = X(binT[k]); g.fillStyle = CB; g.beginPath(); g.moveTo(x - 5 * dpr, 0); g.lineTo(x + 5 * dpr, 0); g.lineTo(x, 6 * dpr); g.fill(); }
@@ -201,12 +203,14 @@
   }
 
   /* ---------- the moment ---------- */
-  function startMark(which, both, plate) { if (!clips[which]) return; if (playing) stop(true); fitOpen = false; view = { z: 1, x: 0, y: 0 }; mark = { which, c: clips[which], t: plate ? E.midOf(0, clips[which].fps) : clips[which].mark, both, plate }; app.classList.add('dragging'); setTimeout(() => app.classList.remove('dragging'), 60); resize(); panel(); showMark(); }
+  function startMark(which, both, plate) { if (!clips[which]) return; if (playing) stop(true); fitOpen = false; view = { z: 1, x: 0, y: 0 }; mark = { which, c: clips[which], t: plate ? E.midOf(0, clips[which].fps) : clips[which].mark, both, plate }; app.classList.add('dragging'); setTimeout(() => app.classList.remove('dragging'), 60); resize(); panel(); showMark(); toWork(); }
+  /* the picture sticks to the top on a phone: bring the hint, the picture and the wheel into view together */
+  function toWork() { scrollTo({ top: 0, behavior: 'instant' }); if (small.matches) scrollTo({ top: Math.max(0, $('#coach').getBoundingClientRect().top - 6), behavior: 'instant' }); }
   function showMark() { const m = mark; m.t = E.clamp(m.t, 0, m.c.dur); if (m.c.kind === 'video') m.c.seek(m.t).then(() => dirty = true); ui(); }
   function setMark() {
     const m = mark, first = m.which; if (m.plate) return setPlate(); if (!m.saved) remember(); m.c.mark = E.snap(m.t, m.c.fps, m.c.dur);
     if (m.both && first === 'a' && B()) { startMark('b', true); mark.saved = true; return; }
-    mark = null; S.sync = 'mark'; if (m.both && isVid()) defaultLoop(); resize(); panel(); changed(); T = 0; go(0); toast(two() ? (m.both && isVid() && !fitDone ? 'Locked. Next: fit B on A.' : 'Locked. Both clips meet at this moment.') : 'Moment set.');
+    mark = null; S.sync = 'mark'; if (m.both && isVid()) defaultLoop(); resize(); panel(); changed(); T = 0; go(0); const r = R().both; toast(two() && r.max - r.min < .3 ? 'Locked, but around this moment the clips share only ' + (r.max - r.min).toFixed(2) + ' s. Check both moments.' : two() ? (m.both && isVid() && !fitDone ? 'Locked. Next: fit B on A.' : 'Locked. Both clips meet at this moment.') : 'Moment set.');
   }
   let fitDone = false;
   function endMark() { mark = null; resize(); panel(); go(T); }
@@ -224,22 +228,28 @@
   /* ---------- clips ---------- */
   function free(w) { const c = clips[w]; if (c) { bins = []; c.free(); clips[w] = null; } }
   function example(key, quiet) {
-    if (mark) mark = null; stop(true); const s = window.MGDemo.SETS[key]; free('a'); free('b'); clips.a = window.MGClips.Demo(stage, s.a); clips.b = window.MGClips.Demo(stage, s.b); demoKey = key; word = s.word; whint = s.hint; loop = { lo: s.loop[0], hi: s.loop[1] }; shapes = []; sel = -1; hist.clear(); view = { z: 1, x: 0, y: 0 }; S.sync = 'mark'; if (S.style === 'true') S.style = 'body'; applySens();
+    giveUp(); if (mark) mark = null; stop(true); const s = window.MGDemo.SETS[key]; free('a'); free('b'); clips.a = window.MGClips.Demo(stage, s.a); clips.b = window.MGClips.Demo(stage, s.b); demoKey = key; word = s.word; whint = s.hint; loop = { lo: s.loop[0], hi: s.loop[1] }; shapes = []; sel = -1; hist.clear(); view = { z: 1, x: 0, y: 0 }; S.sync = 'mark'; if (S.style === 'true') S.style = 'body'; applySens();
     fit = { ...E.FIT0 }; T = 0; const f = key === 'dance' ? { m: true } : {}; setFit(f); resize(); panel(); resetGap(); T = 0; A().show(tA(0)); B().show(tB(0)); const q = mats(), bb = (c) => { const m = E.invert(E.matrix({ w: c.aspect, h: 1 }, E.FIT0)), p = stage.readPair(c.layer, null, m, m, c.aspect, 200); return E.bodyBox(p.a, p.w, p.h); }; const a = bb(A()), b = bb(B()); if (a && b) fit = E.autoFit(a, q.a, b, q.b, fit.m);
     changed(); panel(); T = bounds()[0]; needTrail = performance.now(); if (!quiet) play();
   }
-  async function openFile(w, file, more) {
-    if (!file) return; if (mark) mark = null; stop(true); const busy = $('#busy'), say = m => busy.querySelector('span').textContent = `Clip ${w.toUpperCase()}: ${m}`; busy.hidden = false; say('opening');
+  /* single files wait for each other; an example or a new pair throws away what is still being opened */
+  let epoch = 0, line = Promise.resolve();
+  const setBusy = on => { $('#busy').hidden = !on; app.classList.toggle('loading', on); for (const e of $$('#modes,#mixrow,#deck,.pane,.tabs,.savers')) e.inert = on; if (vd.open && on) vd.close(); };
+  const giveUp = () => { epoch++; line = Promise.resolve(); setBusy(false); };
+  function openFile(w, file, more, only) { if (!file) return Promise.resolve(false); const me = epoch; return (line = line.then(() => (me === epoch && (!only || only()) ? load(w || (demoKey || !A() ? 'a' : 'b'), file, more, me) : false))); }
+  const short = n => (n.length > 34 ? n.slice(0, 22) + '\u2026' + n.slice(-10) : n);
+  async function load(w, file, more, me) {
+    if (exporting) exporting.cancel(); if (mark) mark = null; stop(true); const busy = $('#busy'), say = m => { if (me === epoch) busy.querySelector('span').textContent = `Clip ${w.toUpperCase()}: ${m}`; }; setBusy(true); say('opening');
     if (demoKey) { free('a'); free('b'); demoKey = null; fit = { ...E.FIT0 }; shapes = []; hist.clear(); word = 'the moment'; whint = ''; fitDone = false; S.style = 'body'; } resize(); panel();
-    try { const c = await window.MGClips.Video(stage, file, say); free(w); clips[w] = c; c.dark = c.darker; fitDone = false; applySens(); } catch (e) { busy.hidden = true; if (!A() && !B()) example('golf', true); toast(e instanceof window.MGClips.ClipError ? e.message : 'This clip could not be opened. ' + (e.message || ''), true); panel(); return false; }
-    busy.hidden = true; T = 0; hist.clear(); resize(); if (two() && !more) ready(); else { panel(); resetGap(); go(0); } return true;
+    try { const c = await window.MGClips.Video(stage, file, say); if (me !== epoch) { c.free(); return false; } free(w); clips[w] = c; c.dark = c.darker; fitDone = false; applySens(); } catch (e) { if (me !== epoch) return false; setBusy(false); if (!A() && !B()) example('golf', true); toast(short(file.name) + ': ' + (e instanceof window.MGClips.ClipError ? e.message : 'This clip could not be opened. ' + (e.message || '')), true); panel(); return false; }
+    setBusy(false); T = 0; hist.clear(); resize(); if (two() && !more) ready(); else { panel(); resetGap(); go(0); } return true;
   }
   function ready() {
     const old = store.get('pairs', {})[A().key + '#' + B().key]; const wild = Math.max(A().moving, B().moving) > .38; S.style = wild ? 'whole' : 'body';
     if (old) { A().mark = old.ma; B().mark = old.mb; B().k = old.kb || 1; fit = old.fit; shapes = old.shapes || []; loop = old.loop; S.style = old.style || S.style; fitDone = true; panel(); changed(); go(0); toast('These two clips are known. Your moments and the fit are back.'); return; }
     fit = { ...E.FIT0 }; defaultLoop(); panel(); changed(); if (wild) toast('Much of the picture moves, so MoveGhost colours the whole picture.'); startMark('a', true);
   }
-  async function openMany(files) { files = [...files].filter(f => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v|mkv|ogv|avi)$/i.test(f.name)); if (!files.length) return toast('That is not a video file.', true); if (files.length === 1) { const w = demoKey || !A() ? 'a' : !B() ? 'b' : 'b'; return openFile(w, files[0]); } if (!demoKey) { free('a'); free('b'); fit = { ...E.FIT0 }; shapes = []; } if (await openFile('a', files[0], true)) await openFile('b', files[1]); }
+  async function openMany(files) { files = [...files].filter(f => /^video\//.test(f.type) || /\.(mp4|mov|webm|m4v|mkv|ogv|avi)$/i.test(f.name)); if (!files.length) return toast('That is not a video file.', true); if (files.length === 1) return openFile(null, files[0]); giveUp(); const me = epoch; let good = true; const first = openFile('a', files[0], true); first.then(v => { good = v; if (v) { shapes = []; sel = -1; } }); const second = openFile('b', files[1], false, () => good); if (await first && !(await second) && me === epoch && two()) { const t = $('#toast').textContent; ready(); toast(t, true); } }
   function applySens() { for (const c of [A(), B()]) if (c) { c.layer.sens = (c.kind === 'demo' ? .13 : .16) * Math.pow(2, (50 - S.sens) / 22); c.layer.doMask(); } }
 
   /* ---------- pointer on the picture ---------- */
@@ -318,10 +328,12 @@
   on('#open2', () => $('#file2').click()); on('#file2', e => { openMany(e.target.files); }, 'change'); on('#fileA', e => { openFile('a', e.target.files[0]); }, 'change'); on('#fileB', e => { openFile('b', e.target.files[0]); }, 'change'); $$('input[type=file]').forEach(i => i.addEventListener('click', () => { i.value = ''; }));
   let dropN = 0; const dz = $('#drop'), hasFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files'), halfOf = e => (e.clientX < box.getBoundingClientRect().left + box.clientWidth / 2 ? 'a' : 'b');
   addEventListener('dragenter', e => { if (hasFile(e)) { dropN++; dz.hidden = false; } }); addEventListener('dragleave', () => { if (--dropN <= 0) { dropN = 0; dz.hidden = true; } }); addEventListener('dragover', e => { if (!hasFile(e)) return; e.preventDefault(); const h = halfOf(e); for (const w of ['a', 'b']) dz.querySelector('.' + w).classList.toggle('on', h === w); }); addEventListener('drop', e => { if (!hasFile(e)) return; e.preventDefault(); dropN = 0; dz.hidden = true; const f = e.dataTransfer.files; if (f.length > 1) openMany(f); else if (f.length) { if (!/^video\//.test(f[0].type) && !/\.(mp4|mov|webm|m4v|mkv|ogv|avi)$/i.test(f[0].name)) return toast('That is not a video file.', true); openFile(halfOf(e), f[0]); } });
+  /* after a click or a tap the keys belong to the player again; who moves with Tab keeps the focus */
+  document.addEventListener('click', e => { const b = e.detail > 0 && e.target.closest('#app button'); if (b) b.blur(); }); $$('#app input[type=range]').forEach(i => i.addEventListener('pointerup', () => setTimeout(() => i.blur())));
   addEventListener('keydown', e => {
-    if (e.defaultPrevented || $('#vid').open || exporting) return; const t = e.target, typing = t.matches && t.matches('input[type=range]'), k = e.key, c = e.ctrlKey || e.metaKey; if (c && k.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); } if (c && k.toLowerCase() === 'y') { e.preventDefault(); return redo(); } if (c || !stage) return;
+    if (e.defaultPrevented || $('#vid').open || exporting || app.classList.contains('loading')) return; const t = e.target, typing = t.matches && t.matches('input[type=range]'), k = e.key, c = e.ctrlKey || e.metaKey; if (c && k.toLowerCase() === 'z') { e.preventDefault(); return e.shiftKey ? redo() : undo(); } if (c && k.toLowerCase() === 'y') { e.preventDefault(); return redo(); } if (c || !stage) return;
     if (e.altKey && k.startsWith('Arrow') && two() && !mark) { e.preventDefault(); if (!e.repeat) remember(); const d = e.shiftKey ? .02 : .004; setFit({ x: fit.x + (k === 'ArrowLeft' ? -d : k === 'ArrowRight' ? d : 0), y: fit.y + (k === 'ArrowUp' ? -d : k === 'ArrowDown' ? d : 0) }); changed(); return panel(); } if (e.altKey) return;
-    if (k === ' ' && !(t.matches && t.matches('button,summary,a')) || k === ' ' && t.id === 'hub') { e.preventDefault(); return mark ? setMark() : toggle(); } if (typing) return; if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); return step((k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); }
+    if (k === ' ' && !(t.matches && t.matches('button,summary,a')) || k === ' ' && t.id === 'hub') { e.preventDefault(); return mark ? setMark() : toggle(); } if (typing && /^(Arrow|Home|End|Page)/.test(k)) return; if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); return step((k === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 10 : 1)); }
     if (k === 'Enter' && mark && t === document.body) return setMark(); if (k === 'Escape') { if (mark) endMark(); else if (tool !== 'look') setTool('look'); else { sel = -1; fitOpen = false; panel(); draw(); } return; } if (mark) return; const q = k.toLowerCase();
     if ('1234'.includes(k)) setMode(['side', 'ghost', 'wipe', 'diff'][k - 1]); else if (q === 'm') startMark('a', two()); else if (q === 'l') setLoopOn(); else if (k === '[') loopHere('lo'); else if (k === ']') loopHere('hi'); else if (q === 'g') goWorst(); else if (q === 'h') setTool('look'); else if (q === 'd') setTool('line'); else if (q === 'c') setTool('circle'); else if (k === 'Home') { e.preventDefault(); go(0); } else if ((k === 'Delete' || k === 'Backspace') && sel >= 0) delShape();
   });
@@ -342,7 +354,7 @@
   $$('[data-save]').forEach(b => b.onclick = () => $(b.dataset.save === 'pic' ? '#savepic' : '#savevid').click());
   const mime = () => (typeof MediaRecorder === 'undefined' || !HTMLCanvasElement.prototype.captureStream ? null : ['video/mp4;codecs=avc1.640028', 'video/mp4;codecs=avc1.4D0028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || null);
   const vd = $('#vid'); let vurl = null;
-  on('#savevid', () => { if (playing) stop(); const [lo, hi] = bounds(), m = mime(), q = sizeOut(1920); $('#vmsg').textContent = ''; $('#vout').hidden = $('#vdl').hidden = $('#vprog').hidden = true; $('#vgo').hidden = false; $('#vgo').disabled = !m; $('#vclose').textContent = 'Close';
+  on('#savevid', () => { if (playing) stop(); const [lo, hi] = bounds(), m = mime(), q = sizeOut(1920); $('#vmsg').textContent = ''; $('#vout').hidden = $('#vdl').hidden = $('#vprog').hidden = true; $('#vgo').hidden = !m; $('.ck').hidden = !m; $('#vclose').textContent = 'Close';
     $('#vinfo').textContent = m ? `The view you see now, from ${E.fmtT(lo)} s to ${E.fmtT(hi)} s at ${E.fmtSpeed(S.speed)} speed. The result is ${((hi - lo) / S.speed).toFixed(1)} s long, ${q.w} by ${q.h}, ${m.includes('mp4') ? 'MP4' : 'WebM'}, without sound. It is recorded once in real time.` : 'This browser cannot record video from a page. You can save single pictures, use the screen recording of your phone or computer, or open MoveGhost in a current Chrome or Edge.'; vd.showModal(); });
   on('#vgo', async () => {
     const [lo, hi] = bounds(), q = sizeOut(1920), c = document.createElement('canvas'), old = [glc.width, glc.height]; c.width = q.w; c.height = q.h; const g = c.getContext('2d', { alpha: false }), type = mime(), parts = []; let rec, dead = false; $('#vgo').hidden = true; $('#vprog').hidden = false; $('#vclose').textContent = 'Cancel'; $('#vmsg').textContent = 'Recording. Keep this page in front.';

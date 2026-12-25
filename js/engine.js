@@ -59,7 +59,7 @@
   /* Busy devices drop frames. The newest time up to T for which every clip really has its frame in memory, or null.
      sets: [{ring, fps, at(T) -> clip time}] ; back: how far to look back in seconds. */
   function pairedTime(sets, T, back, step) {
-    for (let t = T; t >= T - back - 1e-9; t -= step) if (sets.every(s => { const u = s.at(t), f = pickFrame(s.ring, u); return f && f.time <= u + 1e-3 && u - f.time < 1.05 / s.fps; })) return t;
+    for (let t = T; t >= T - back - 1e-9; t -= step) if (sets.every(s => { const u = s.at(t), f = pickFrame(s.ring, u); return f && f.time <= u + 1e-3 && u - f.time < 1 / s.fps - 5e-4; })) return t;
     return null;
   }
   function guessFps(times) {

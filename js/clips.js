@@ -17,6 +17,7 @@
   const holder = () => { let h = document.getElementById('tapes'); if (!h) { h = document.createElement('div'); h.id = 'tapes'; h.setAttribute('aria-hidden', 'true'); document.body.append(h); } return h; };
   class ClipError extends Error {}
   async function Video(stage, file, note) {
+    if (!file.size) throw new ClipError('This file is empty.');
     const url = URL.createObjectURL(file), v = document.createElement('video'); v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto'; v.disablePictureInPicture = true; v.tabIndex = -1; v.src = url; holder().append(v);
     const drop = () => { v.pause(); v.removeAttribute('src'); v.load(); v.remove(); URL.revokeObjectURL(url); };
     const fail = m => { drop(); return new ClipError(m); };

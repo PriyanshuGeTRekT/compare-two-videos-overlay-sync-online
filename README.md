@@ -73,7 +73,7 @@ Keys: `Space` play · `←` `→` one frame, with `Shift` ten · `Home` go to th
 
 ## How it works
 
-- **Sync** ([engine.js](js/engine.js)): time is counted from your marked moment. While files play, MoveGhost keeps the last pictures of both clips in memory with their exact times, and only shows pairs that belong together. If the device drops frames, both clips wait for each other.
+- **Sync** ([engine.js](js/engine.js)): time is counted from your marked moment. While files play, MoveGhost keeps the last pictures of both clips in memory with their exact times, and only shows pairs that belong together. If the device drops frames, both clips wait for each other, or stop for a moment and start again together.
 - **Moving body** ([clips.js](js/clips.js), [stage.js](js/stage.js)): the empty background is the middle value of 13 pictures spread over the clip, or the empty frame you pick. What differs from it is the body. The colours are mixed on the graphics chip with WebGL 2.
 - **Gap curve**: the share of both body outlines that does not overlap. It compares outlines on the picture. It does not know your joints and does not judge technique.
 
@@ -104,12 +104,12 @@ What your browser can play. MP4 with H.264 is the safe choice. HEVC clips from a
 | The colours are swapped in *Whole picture* | The person is darker than the background. Press *A is darker than its background* or the same for B |
 | Too much or too little is coloured | Move **Body pick-up** in *Colours* |
 | *Fit B on A for me* is off | Pick an empty frame in both clips first, or go to a frame in which the whole body is visible |
-| Playback is not smooth | Close other heavy programs, or use a lower speed. Frame step is always exact |
+| Playback stops and starts | The device cannot keep up, so both clips wait for each other. Close other heavy programs, or use a lower speed. Frame step does not depend on this |
 | Save video says it is not possible | That browser cannot record from a page. Save pictures, or use the screen recording of your device |
 
 ## What has been tested
 
-- **Tested:** Chrome on Windows, at 1440 x 900 and in a phone-size window (390 x 844). An automatic test opens two MP4 files with 30 and 60 frames per second, reads frame numbers out of the shown picture, and checks that the contact frames meet at 0.1x, 0.25x, 0.5x and 1x, over ten loops at 0.5x and 1x. The three examples are checked the same way at four speeds and over ten loops.
+- **Tested:** Chrome on Windows, at 1440 x 900 and in a phone-size window (390 x 844). An automatic test opens two MP4 files with 30 and 60 frames per second, reads frame numbers out of the shown picture, and checks that the contact frames meet at 0.1x, 0.25x, 0.5x and 1x, over ten loops at 0.5x and 1x. The three examples are checked the same way at four speeds and over ten loops. It also opens empty and broken files, chooses other clips while files are still opening, and checks the keys. By hand: 1920 x 1080 and 375 x 660, upright clips, a WebM clip, a half-second clip next to a 20-second one, very long file names, and saving a video in the phone-size window.
 - **Not tested yet:** real phones and tablets, Safari, Firefox, Edge, and clips of real people. The test clips are drawn figures, so expect rougher edges with filmed clips.
 - **Known limits:** files pause for a moment when the loop starts again. Clips play without sound. Clips are shown at up to 1280 pixels. Saved videos are recorded in real time.
 
