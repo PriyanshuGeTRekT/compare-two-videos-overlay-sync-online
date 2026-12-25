@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>Compare two videos: overlay and sync them on the same moment, free | MoveGhost</title>
+<meta name="description" content="Overlay two videos to compare a golf swing, dance move or skate trick. Mark the same moment in both and they stay in step. Side by side, ghost, wipe, difference. Free, nothing uploaded.">
+<meta name="theme-color" content="#060d1c">
+<link rel="canonical" href="https://priyanshugetrekt.github.io/compare-two-videos-overlay-sync-online/">
+<meta property="og:title" content="MoveGhost: lay one move over another">
+<meta property="og:description" content="Compare two videos, locked on the same moment, in two colours. In the browser, nothing uploaded.">
+<meta property="og:image" content="https://priyanshugetrekt.github.io/compare-two-videos-overlay-sync-online/docs/banner.png">
+<link rel="icon" type="image/png" href="docs/icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" data-mode="ghost" data-tool="look">
+  <header id="top">
+    <a class="logo" href="#top" aria-label="MoveGhost">
+      <svg viewBox="0 0 48 40" aria-hidden="true"><g style="isolation:isolate"><path class="ga" d="M4 34V17a13 13 0 0 1 26 0v17l-4.3-3.4L21.400 34 17 30.600 12.700 34 8.300 30.600z"/><path class="gb" d="M18 34V17a13 13 0 0 1 26 0v17l-4.300-3.400L35.400 34 31 30.600 26.700 34 22.300 30.600z"/><path class="gw" d="M18 32.500V17a13 13 0 0 1 6-10.960A13 13 0 0 1 30 17v15.500l-4.300-1.900-2.400 1.900-1-1.900z"/></g></svg>
+      <b>MoveGhost</b></a>
+    <h1>Compare two videos, laid over each other and locked on the same moment</h1>
+    <div class="acts">
+      <button id="undo" class="ic" title="Undo (Ctrl+Z)" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12"  transform="translate(0 -3)"/></svg></button>
+      <button id="redo" class="ic" title="Redo (Ctrl+Y)" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -3)"/></svg></button>
+      <button id="savepic" class="bt">Save picture</button>
+      <button id="savevid" class="bt">Save video</button>
+      <button id="open2" class="bt go">Open <span>your </span>two clips</button>
+      <input id="file2" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" multiple hidden><input id="fileA" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" hidden><input id="fileB" type="file" accept="video/*,.mp4,.mov,.webm,.m4v,.mkv" hidden>
+    </div>
+  </header>
+
+  <main id="lab">
+    <section id="stagebox" aria-label="Picture">
+      <canvas id="gl"></canvas><canvas id="ink"></canvas>
+      <div class="slot a" data-slot="a"><b>A</b><div><span class="nm"></span><small class="mt"></small></div><button class="set" data-mark="a">Set moment</button><button class="swap" data-open="a" aria-label="Open another clip as A">Open</button></div>
+      <div class="slot b" data-slot="b"><b>B</b><div><span class="nm"></span><small class="mt"></small></div><button class="set" data-mark="b">Set moment</button><button class="swap" data-open="b" aria-label="Open another clip as B">Open</button></div>
+      <div id="empty" hidden></div>
+      <div id="coach" hidden role="status"></div>
+      <div id="busy" hidden role="status"><i></i><span></span></div>
+      <div id="extag" hidden>Example clips, drawn by this page</div>
+      <div id="zoomed" hidden><button>Whole picture</button></div>
+      <div id="drop" hidden><div class="a">Drop here for <b>A</b></div><div class="b">Drop here for <b>B</b></div></div>
+    </section>
+
+    <nav id="modes" role="tablist" aria-label="View">
+      <button role="tab" data-mode="side"><svg viewBox="0 0 34 24"><path class="pa" d="M2 3h13v18H2z"/><path class="pb" d="M19 3h13v18H19z"/></svg>Side by side</button>
+      <button role="tab" data-mode="ghost"><svg viewBox="0 0 34 24"><circle class="pa" cx="13" cy="12" r="9"/><circle class="pb" cx="21" cy="12" r="9"/><path class="pw" d="M17 3.900a9 9 0 0 1 0 16.200 9 9 0 0 1 0-16.200z"/></svg>Ghost</button>
+      <button role="tab" data-mode="wipe"><svg viewBox="0 0 34 24"><path class="pa" d="M4 3h13v18H4z"/><path class="pb" d="M17 3h13v18H17z"/><path class="ln" d="M17 0v24"/></svg>Wipe</button>
+      <button role="tab" data-mode="diff"><svg viewBox="0 0 34 24"><path class="pa" d="M17 3.900a9 9 0 1 0 0 16.200 9 9 0 0 1 0-16.200z"/><path class="pb" d="M17 3.900a9 9 0 1 1 0 16.200 9 9 0 0 0 0-16.200z"/></svg>Difference</button>
+    </nav>
+
+    <aside id="panel">
+      <div class="tabs" role="tablist"><button role="tab" data-tab="fit">Fit B</button><button role="tab" data-tab="look">Colours</button><button role="tab" data-tab="draw">Draw</button></div>
+      <div class="pane" data-pane="fit">
+        <button id="autofit" class="bt wide warm">Fit B on A for me</button>
+        <p class="hint" id="fithint">Makes both bodies the same height and puts the feet on the same spot. You can also drag clip B in the picture.</p>
+        <label class="row"><span>Size</span><input id="fs" type="range" min="-100" max="100" step="1"><output></output></label>
+        <label class="row"><span>Turn</span><input id="fr" type="range" min="-45" max="45" step="0.5"><output></output></label>
+        <label class="row"><span>Across</span><input id="fx" type="range" min="-100" max="100" step="0.5"><output></output></label>
+        <label class="row"><span>Up, down</span><input id="fy" type="range" min="-100" max="100" step="0.5"><output></output></label>
+        <label class="row"><span>Tempo of B</span><input id="fk" type="range" min="-300" max="300" step="5"><output></output></label>
+        <div class="two"><button id="mirror" class="bt tog" aria-pressed="false">Mirror B</button><button id="fit0" class="bt">Start again</button></div>
+      </div>
+      <div class="pane" data-pane="look">
+        <div class="seg" id="style" role="radiogroup" aria-label="Colours"><button role="radio" data-style="body">Moving body</button><button role="radio" data-style="whole">Whole picture</button><button role="radio" data-style="true">True colours</button></div>
+        <p class="hint" id="stylehint"></p>
+        <label class="row" data-for="body"><span>Background</span><input id="back" type="range" min="0" max="100"><output></output></label>
+        <label class="row" data-for="body true"><span>Trails</span><input id="trail" type="range" min="0" max="100"><output></output></label>
+        <label class="row" data-for="body"><span>Body pick-up</span><input id="sens" type="range" min="1" max="100"><output></output></label>
+        <div class="two" data-for="whole"><button class="bt tog" id="darkA" aria-pressed="false">A is darker than its background</button><button class="bt tog" id="darkB" aria-pressed="false">B is darker than its background</button></div>
+        <div class="two" data-for="body" id="plates"><button class="bt" data-plate="a"></button><button class="bt" data-plate="b"></button></div>
+      </div>
+      <div class="pane" data-pane="draw">
+        <div class="seg" id="tools" role="radiogroup" aria-label="Tool"><button role="radio" data-draw="look">Hand</button><button role="radio" data-draw="line">Line</button><button role="radio" data-draw="circle">Circle</button></div>
+        <p class="hint" id="drawhint"></p>
+        <div class="inks" role="radiogroup" aria-label="Colour of the line"><button role="radio" data-ink="#ffffff" aria-label="White" style="--c:#fff"></button><button role="radio" data-ink="#ffe45c" aria-label="Yellow" style="--c:#ffe45c"></button><button role="radio" data-ink="#7dff9b" aria-label="Green" style="--c:#7dff9b"></button><button role="radio" data-ink="#c9a2ff" aria-label="Violet" style="--c:#c9a2ff"></button></div>
+        <div class="two"><button id="delshape" class="bt">Delete this one</button><button id="clearshapes" class="bt">Clear all</button></div>
+      </div>
+      <div class="two savers"><button class="bt" data-save="pic">Save picture</button><button class="bt" data-save="vid">Save video</button></div>
+      <div class="ex"><span>Examples</span><div id="examples"><button data-ex="golf">Golf</button><button data-ex="dance">Dance</button><button data-ex="skate">Skate</button></div></div>
+    </aside>
+
+    <div id="mixrow">
+      <label id="mixlab"><span class="a">A</span><input id="mix" type="range" min="0" max="100" aria-label="How strong each clip is"><span class="b">B</span></label>
+    </div>
+
+    <section id="deck" aria-label="Time">
+      <div id="tl" role="slider" tabindex="0" aria-label="Time in both clips">
+        <canvas id="curve"></canvas>
+        <div class="lane a"><i><b></b></i></div><div class="lane b"><i><b></b></i></div>
+        <div id="lp"><button class="h lo" aria-label="Start of the loop"></button><button class="h hi" aria-label="End of the loop"></button></div>
+        <div id="ph"></div>
+      </div>
+      <div id="wheelrow">
+        <div class="side l">
+          <label id="speedlab"><span>Speed <output id="speedout"></output></span><input id="speed" type="range" min="0.1" max="1" step="0.05" list="speeds"><datalist id="speeds"><option value="0.1"><option value="0.25"><option value="0.5"><option value="1"></datalist></label>
+          <div class="seg sm" id="sync" role="radiogroup" aria-label="Line up on"><button role="radio" data-sync="mark">Lock on moment</button><button role="radio" data-sync="start">Start together</button></div>
+        </div>
+        <div id="wheelbox">
+          <div id="read"><b id="rt"></b><span id="rf"></span></div>
+          <button class="st" id="prev" aria-label="One frame back"><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6M18 6v12"/></svg></button>
+          <canvas id="wheel" role="slider" tabindex="0" aria-label="Jog wheel, one line is one frame"></canvas>
+          <button class="st" id="next" aria-label="One frame on"><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6M6 6v12"/></svg></button>
+          <button id="hub" aria-label="Play"><svg viewBox="0 0 24 24"><path class="p1" d="M8 5v14l11-7z"/><path class="p2" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg><span id="hubt">This is it</span></button>
+        </div>
+        <div class="side r">
+          <div class="loopb"><button id="loop" class="bt tog" aria-pressed="true">Loop</button><button id="lin" class="bt" title="Loop starts here ( [ )">Start here</button><button id="lout" class="bt" title="Loop ends here ( ] )">End here</button></div>
+          <button id="worst" class="bt wide" disabled>Go to the biggest gap</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<section id="about">
+  <div class="intro"><h2>See where your move really differs</h2><p>Side by side, your eyes jump between two pictures and small mistakes slip through. MoveGhost puts one clip on top of the other. Clip A glows cyan, clip B glows coral, and where both bodies are in the same place the two colours turn white.</p></div>
+  <ol class="steps">
+    <li><h3>Open two clips</h3><p>Yours and the one you want to compare with. They stay on this device: the page has no server to send them to.</p></li>
+    <li><h3>Mark the same moment in both</h3><p>The club meets the ball, the feet land, the tail pops. From then on both clips are locked to that moment at every speed.</p></li>
+    <li><h3>Fit B on A</h3><p>Same height, feet on the same spot. Mirror it if one was filmed in a mirror.</p></li>
+    <li><h3>Turn the wheel</h3><p>One line on the wheel is one frame. The curve above it shows where the bodies are furthest apart.</p></li>
+  </ol>
+  <div class="cols">
+    <div><h3>Film it so the two line up</h3><ul><li>Put the phone on something that does not move. <em>Moving body</em> needs a still camera.</li><li>Use the same spot, the same height and the same angle for both clips.</li><li>Leave the picture empty for a second before you walk in. Then use <em>Colours, Pick an empty frame</em>: now the whole body is picked up, not only the parts that move.</li><li>Film at 60 frames per second or more if your phone can. Fast moves need the frames.</li></ul></div>
+    <div><h3>Keys</h3><dl><dt>Space</dt><dd>play, pause</dd><dt>&larr; &rarr;</dt><dd>one frame, with Shift ten</dd><dt>Home</dt><dd>go to the moment</dd><dt>1 2 3 4</dt><dd>side by side, ghost, wipe, difference</dd><dt>M</dt><dd>mark the moment again</dd><dt>[ ]</dt><dd>loop starts, loop ends here</dd><dt>G</dt><dd>biggest gap</dd><dt>H D C</dt><dd>hand, line, circle</dd><dt>Alt + arrows</dt><dd>move clip B a little</dd><dt>Ctrl + Z</dt><dd>undo</dd></dl></div>
+    <div><h3>Good to know</h3><ul><li>The three examples are drawn by the page. No real person was filmed, and their empty background is known exactly. With filmed clips the edges are rougher.</li><li>The gap curve compares the two outlines on the picture. It is a hint where to look, not a judgement of your technique.</li><li>iPhone clips in HEVC play in some browsers only. If a clip does not open, export it as MP4 (H.264).</li><li>The clips play without sound.</li></ul></div>
+  </div>
+  <footer><p>Free and open source, MIT. <a href="https://github.com/PriyanshuGeTRekT/compare-two-videos-overlay-sync-online">Code and help on GitHub</a>. Made by PriyanshuGeTRekT.</p></footer>
+</section>
+
+<dialog id="vid"><form method="dialog"><h2>Save as video</h2><p id="vinfo"></p><label class="ck"><input id="vlab" type="checkbox" checked> Write the letters, the time and the speed on it</label><div id="vprog" hidden><i></i></div><video id="vout" hidden controls muted playsinline></video><p id="vmsg" role="status"></p><div class="two"><button class="bt" value="x" id="vclose">Close</button><button class="bt go" type="button" id="vgo">Record the loop once</button><a class="bt go" id="vdl" hidden>Download</a></div></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:2rem">MoveGhost needs JavaScript. It runs only on this device.</p></noscript>
+<script src="js/engine.js"></script><script src="js/demo.js"></script><script src="js/stage.js"></script><script src="js/clips.js"></script><script src="js/app.js"></script>
+</body>
+</html>
